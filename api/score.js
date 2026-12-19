@@ -90,7 +90,8 @@ function pontosBase(d, motivo, flags) {
     let pts = 0;
     if (f.startsWith('todos')) pts = 20;
     else if (f.startsWith('4 a 5')) pts = 10;
-    if (f.startsWith('1 vez') || f.includes('nao esta treinando')) flags.descarte = `treina ${freq.toLowerCase()}`;
+    if (f.startsWith('1 vez')) flags.descarte = 'treina 1 vez por semana ou menos';
+    else if (f.includes('nao esta treinando')) flags.descarte = 'não está treinando';
     s += pts;
     motivo.push(`Treino: ${freq} (+${pts})`);
   }
@@ -155,7 +156,7 @@ function capacidade(d, motivo) {
     const nums = (String(quanto).match(/\d[\d.]*(?:,\d+)?/g) || []).map(x => Number(x.replace(/\./g, '').replace(',', '.')));
     let teto = nums.length ? Math.max(...nums) : null;
     if (teto != null && teto > 3000) teto = teto / 12; // valor total informado em vez de mensal
-    if (teto == null) cls = 'baixa';
+    if (teto == null) { motivo.unshift(`Quanto pode investir (resposta aberta): ${quanto}`); return null; }
     else if (teto > 900) cls = 'E';
     else if (teto > 200) cls = 'BCD';
     else cls = 'baixa';
@@ -175,7 +176,7 @@ function calcular(d) {
   if (flags.descarte) {
     faixa = 'D';
     produto = 'Lead fraco';
-    motivo.unshift(`Sinal de descarte: ${flags.descarte}`);
+    motivo.unshift(`Sinal de lead fraco: ${flags.descarte}`);
   } else if (cap) {
     if (cap === 'sim') { faixa = 'A'; produto = 'Rota'; score += 30; }
     else if (cap === 'E') { faixa = 'B'; produto = 'Rota com desconto'; score += 15; }
