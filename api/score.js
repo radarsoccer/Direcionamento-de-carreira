@@ -90,10 +90,10 @@ function pontosBase(d, motivo, flags) {
     let pts = 0;
     if (f.startsWith('todos')) pts = 20;
     else if (f.startsWith('4 a 5')) pts = 10;
-    if (f.startsWith('1 vez')) flags.descarte = 'treina 1 vez por semana ou menos';
-    else if (f.includes('nao esta treinando')) flags.descarte = 'não está treinando';
+    else if (f.startsWith('1 vez')) { pts = -15; flags.fraco = 'treina 1 vez por semana ou menos'; }
+    else if (f.includes('nao esta treinando')) { pts = -20; flags.fraco = 'não está treinando'; }
     s += pts;
-    motivo.push(`Treino: ${freq} (+${pts})`);
+    motivo.push(`Treino: ${freq} (${pts >= 0 ? '+' : ''}${pts})`);
   }
 
   // Acompanhamento físico (só Peneira)
@@ -119,9 +119,12 @@ function pontosBase(d, motivo, flags) {
     const r = norm(renda);
     const n = firstNumber(renda);
     let pts = 0;
-    if (r.includes('sem renda')) pts = -10;
-    else if (r.startsWith('acima') && n >= 20000) pts = 10;
+    // Peso maior para a capacidade financeira da família (revisão de 29/12/2026)
+    if (r.includes('sem renda')) pts = -20;
+    else if (r.startsWith('acima') && n >= 20000) pts = 25;
+    else if (n != null && n >= 10000) pts = 15;
     else if (n != null && n >= 5000) pts = 5;
+    else if (r.startsWith('ate')) pts = -15;
     else if (n != null) pts = -5;
     s += pts;
     motivo.push(`Renda: ${renda} (${pts >= 0 ? '+' : ''}${pts})`);
@@ -129,7 +132,11 @@ function pontosBase(d, motivo, flags) {
 
   // Apoio da família
   const apoio = norm(pick(d, ['pen_apoio_familia', 'live_apoio_familia', 'apoio_familia']));
-  if (apoio && (apoio.includes('em parte') || apoio.includes('duvida'))) flags.descarte = 'apoio da família incompleto';
+  if (apoio && (apoio.includes('em parte') || apoio.includes('duvida'))) {
+    s -= 10;
+    flags.fraco = flags.fraco || 'apoio da família incompleto';
+    motivo.push('Apoio da família incompleto (-10)');
+  }
 
   return s;
 }
@@ -173,21 +180,24 @@ function calcular(d) {
 
   let faixa, produto, score = base;
 
-  if (flags.descarte) {
-    faixa = 'D';
-    produto = 'Lead fraco';
-    motivo.unshift(`Sinal de lead fraco: ${flags.descarte}`);
-  } else if (cap) {
+  // Sinais fracos (treino raro, apoio incompleto) tiram pontos e impedem a faixa A,
+  // mas não derrubam sozinhos o lead para D. O que manda é a capacidade financeira.
+  if (cap) {
     if (cap === 'sim') { faixa = 'A'; produto = 'Rota'; score += 30; }
     else if (cap === 'E') { faixa = 'B'; produto = 'Rota com desconto'; score += 15; }
     else if (base >= 60) { faixa = 'B'; produto = 'Rota com desconto'; motivo.unshift('Perfil forte apesar da capacidade declarada'); }
     else if (cap === 'BCD') { faixa = 'C'; produto = 'Direcionamento de Carreira'; }
+    else if (base >= 45) { faixa = 'C'; produto = 'Direcionamento de Carreira'; motivo.unshift('Perfil financeiro forte apesar da capacidade declarada'); }
     else { faixa = 'D'; produto = 'Lead fraco'; score -= 10; }
   } else {
     if (base >= 60) { faixa = 'A'; produto = 'Rota'; }
     else if (base >= 45) { faixa = 'B'; produto = 'Rota (confirmar capacidade)'; }
     else if (base >= 25) { faixa = 'C'; produto = 'Direcionamento de Carreira'; }
     else { faixa = 'D'; produto = 'Lead fraco'; }
+  }
+  if (flags.fraco) {
+    motivo.unshift(`Sinal fraco: ${flags.fraco}`);
+    if (faixa === 'A') { faixa = 'B'; produto = 'Rota (sinal fraco: confirmar)'; }
   }
 
   score = Math.max(0, Math.min(100, Math.round(score)));
